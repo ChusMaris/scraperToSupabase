@@ -8,6 +8,7 @@ Los datos del partido solo están disponibles mientras la URL de directo permane
 - Mantener `POST /api/federation/import` como ruta original, sin alterar su contrato ni comportamiento; rechazar allí payloads con `liveMatchId` para evitar mezclar ambos flujos.
 - Usar ese identificador como identidad estable del partido, reemplazar movimientos y evolución con el snapshot más reciente, y actualizar estadísticas/tiros sin borrar datos ya persistidos cuando el snapshot los omita.
 - Relacionar actores del play-by-play con jugadores mediante el UUID, nombre y dorsal disponibles; conservar como movimientos de partido los eventos sin actor y no inventar estadísticas individuales ausentes.
+- En snapshots live cuyo boxscore no incluya estadísticas numéricas, derivar puntos de los cambios del marcador asociados al actor y faltas personales de los eventos `F1`.
 - Hacer atómica la sustitución de los datos del partido solo para el nuevo flujo directo, sin cambiar la ruta de escritura de los clientes existentes.
 - Mantener compatibilidad con los clientes originales que usan `/api/federation/import` sin `liveMatchId`.
 - Añadir pruebas que cubran snapshots repetidos, movimientos nuevos e identidad estable.

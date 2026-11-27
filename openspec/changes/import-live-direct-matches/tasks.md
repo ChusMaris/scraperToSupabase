@@ -22,6 +22,7 @@
 - [x] 3.9 Normalize live player points and fouls from the streaming schema's `data.score` and `data.personal` fields.
 - [x] 3.10 Preserve already persisted player statistics when a later live snapshot contains no numeric player-stat rows; upsert rows provided by later snapshots.
 - [x] 3.11 Return safe source, normalization, and RPC row counts from live imports for browser diagnostics.
+- [x] 3.12 Derive missing live player points from PBP score transitions and personal fouls from `F1`; preserve boxscore precedence and legacy behavior with regression tests.
 
 ## 4. Document and validate the API contract
 

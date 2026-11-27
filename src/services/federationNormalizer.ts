@@ -204,7 +204,8 @@ const pickBoxscoreSide = (boxscoreEntry: any, side: 'local' | 'visitor') => {
 
 export const normalizeFederationMatch = (
   statsPayload: any,
-  pbpPayload?: any
+  pbpPayload?: any,
+  options: { derivePlayerStatsFromPlayByPlay?: boolean } = {}
 ): FederationNormalizedMatch => {
   const header = statsPayload?.header ?? {};
   const boxscore = Array.isArray(statsPayload?.boxscore) ? statsPayload.boxscore : [];
@@ -317,6 +318,7 @@ export const normalizeFederationMatch = (
       : undefined;
     const teamId = eventTeamId ?? (playerUuid ? playerTeamIdsByUuid.get(playerUuid) : undefined) ?? null;
     const teamName = teams.find(team => team.id === teamId)?.name ?? null;
+    if (playerUuid && teamId) playerTeamIdsByUuid.set(playerUuid, teamId);
     const existingPlayer = players.find(player => player.id === playerId);
     if (existingPlayer) {
       if (!existingPlayer.teamId && teamId) {
@@ -438,6 +440,89 @@ export const normalizeFederationMatch = (
 
     mapTeamSide(localSide, localTeamId, localTeam.name ?? 'Local team', localTeam.shortName ?? null);
     mapTeamSide(visitorSide, visitorTeamId, visitorTeam.name ?? 'Visitor team', visitorTeam.shortName ?? null);
+  }
+
+  if (options.derivePlayerStatsFromPlayByPlay) {
+    const derivedStats = new Map<string, FederationPlayerStatRecord>();
+    const hasNumericStats = (stat: FederationPlayerStatRecord) =>
+      [
+        stat.pts, stat.t2m, stat.t2a, stat.t3m, stat.t3a, stat.ftm, stat.fta,
+        stat.fgm, stat.fga, stat.fc, stat.secondsPlayed
+      ].some(value => typeof value === 'number' && Number.isFinite(value));
+    let previousLocalScore = 0;
+    let previousVisitorScore = 0;
+
+    for (const event of playByPlay) {
+      const localScore = toNumber(event.localScore);
+      const visitorScore = toNumber(event.visitorScore);
+      const playerName = textValue(event.actorName);
+      const playerUuid = textValue(event.uuid);
+
+      if (playerName) {
+        const playerId = playerIdFrom(playerUuid, playerName, event.dorsal);
+        const player = players.find(candidate => candidate.id === playerId);
+        const eventTeamId = textValue(event.teamUuid)
+          ? teamIdsByUuid.get(String(event.teamUuid))
+          : undefined;
+        const teamId = eventTeamId
+          ?? (playerUuid ? playerTeamIdsByUuid.get(playerUuid) : undefined)
+          ?? player?.teamId
+          ?? null;
+
+        if (teamId && (event.eventTypeCode === 'F1'
+          || (localScore !== null && visitorScore !== null
+            && (teamId === localTeamId
+              ? localScore > previousLocalScore
+              : teamId === visitorTeamId && visitorScore > previousVisitorScore)))) {
+          let stat = derivedStats.get(playerId);
+          if (!stat) {
+            stat = {
+              period: 0,
+              teamId,
+              playerId,
+              playerName,
+              dorsal: textValue(event.dorsal) ?? player?.dorsal ?? null,
+              captain: player?.captain ?? false,
+              starting: player?.starting ?? false,
+              pts: 0,
+              fc: 0
+            };
+            derivedStats.set(playerId, stat);
+          }
+
+          if (localScore !== null && visitorScore !== null) {
+            const points = teamId === localTeamId
+              ? Math.max(0, localScore - previousLocalScore)
+              : teamId === visitorTeamId
+                ? Math.max(0, visitorScore - previousVisitorScore)
+                : 0;
+            if (points > 0) stat.pts = (stat.pts ?? 0) + points;
+          }
+          if (event.eventTypeCode === 'F1') stat.fc = (stat.fc ?? 0) + 1;
+        }
+      }
+
+      if (localScore !== null && visitorScore !== null) {
+        previousLocalScore = localScore;
+        previousVisitorScore = visitorScore;
+      }
+    }
+
+    for (const derivedStat of derivedStats.values()) {
+      const playerRecords = playerStats.filter(stat => stat.playerId === derivedStat.playerId);
+      const target = playerRecords.find(stat => stat.period === 0 && hasNumericStats(stat))
+        ?? playerRecords.find(hasNumericStats)
+        ?? playerRecords.find(stat => stat.period === 0)
+        ?? playerRecords[0];
+
+      if (!target) {
+        playerStats.push(derivedStat);
+        continue;
+      }
+
+      if (target.pts === undefined || target.pts === null) target.pts = derivedStat.pts;
+      if (target.fc === undefined || target.fc === null) target.fc = derivedStat.fc;
+    }
   }
 
   const derivedScoreEvolution: FederationScoreEvolutionRecord[] = [];

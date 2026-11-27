@@ -43,7 +43,7 @@ For repeated snapshots with the same `liveMatchId`, the API SHALL update the exi
 - **THEN** the API returns a non-success response describing the missing or invalid data and does not report a successful import
 
 ### Requirement: Resolve play-by-play actors without fabricating player data
-For live snapshots, the API SHALL link an event to a player using the PBP actor UUID, name, dorsal, and team UUID when those fields are present. It SHALL preserve events without player identity as match movements with no player association, and SHALL retain the original event type ID and code. It SHALL use movement and shot identifiers distinct from the actor UUID, namespace persisted movement and shot UUIDs by stable match identity, and ensure each such UUID appears at most once in a snapshot. It SHALL NOT create placeholder players or zero-valued player statistics when the boxscore contains no named player or numeric statistics.
+For live snapshots, the API SHALL link an event to a player using the PBP actor UUID, name, dorsal, and team UUID when those fields are present. It SHALL preserve events without player identity as match movements with no player association, and SHALL retain the original event type ID and code. It SHALL use movement and shot identifiers distinct from the actor UUID, namespace persisted movement and shot UUIDs by stable match identity, and ensure each such UUID appears at most once in a snapshot. It SHALL NOT create placeholder players or zero-valued player statistics when the boxscore contains no named player or numeric statistics; it SHALL derive missing player points from PBP score transitions attributed to the player's team and count each `F1` event with a resolved player actor as one personal foul. Boxscore numeric values SHALL take precedence over derived values, and this derivation SHALL apply only to the live endpoint.
 
 #### Scenario: Resolve a PBP actor missing from the boxscore
 - **WHEN** an event contains a player UUID, actor name, dorsal, and team UUID but the boxscore player has only a UUID
@@ -64,6 +64,10 @@ For live snapshots, the API SHALL link an event to a player using the PBP actor 
 #### Scenario: Normalize player values from the live streaming schema
 - **WHEN** a live boxscore player provides points and personal fouls as `data.score` and `data.personal`
 - **THEN** the API normalizes and persists those values as player points and fouls
+
+#### Scenario: Derive missing points and fouls from live play-by-play
+- **WHEN** the live boxscore contains only player UUIDs and empty statistics, while PBP contains attributed score transitions and `F1` events
+- **THEN** the API persists the actor's points from the score increments and one personal foul per `F1` event, without changing the legacy import behavior
 
 #### Scenario: Event has no movement UUID
 - **WHEN** a PBP event has an actor UUID but no movement UUID

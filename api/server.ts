@@ -221,7 +221,9 @@ const createFederationImportHandler = (mode: 'legacy' | 'live') => async (req: e
       level: 'info',
       message: `Payload recibido: fecha=${JSON.stringify(statsPayload?.header?.date)}, marcador=${JSON.stringify(statsPayload?.header?.score)}, boxscore=${Array.isArray(statsPayload?.boxscore) ? statsPayload.boxscore.length : 'ausente'}, eventosPBP=${Array.isArray(pbpPayload?.playByPlay) ? pbpPayload.playByPlay.length : 'ausente'}.`
     });
-    const normalized = normalizeFederationMatch(statsPayload, pbpPayload);
+    const normalized = normalizeFederationMatch(statsPayload, pbpPayload, {
+      derivePlayerStatsFromPlayByPlay: mode === 'live'
+    });
     writeEvent({ type: 'log', level: 'success', message: `JSON normalizados: ${normalized.teams.length} equipos, ${normalized.players.length} jugadores, ${normalized.events.length} eventos.` });
     const legacyMetadata = {
       temporada: typeof metadata.temporada === 'string' && metadata.temporada.trim()

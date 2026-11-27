@@ -79,7 +79,7 @@ Example body:
 }
 ```
 
-For a live import, both payloads must contain the complete federation structure: `statsPayload.header`, `statsPayload.boxscore`, and `pbpPayload.playByPlay`. Each request with the same `liveMatchId` updates the same match and atomically replaces its movements, score evolution, shots, and available player statistics with the received snapshot. Events without an actor remain match movements without a player association. Player rows without a name or numeric statistics are not turned into placeholder or zero-valued statistics.
+For a live import, both payloads must contain the complete federation structure: `statsPayload.header`, `statsPayload.boxscore`, and `pbpPayload.playByPlay`. Each request with the same `liveMatchId` updates the same match and atomically replaces its movements, score evolution, shots, and available player statistics with the received snapshot. Events without an actor remain match movements without a player association. If the boxscore omits numeric player statistics, the live endpoint derives points from attributed PBP score transitions and counts each `F1` event with a resolved player actor as one personal foul; numeric boxscore values take precedence. This derivation is not used by `/api/federation/import`.
 
 The extension user selects the season, category, competition, matchday, and refresh interval once for the direct-match ID, then explicitly starts or stops import. Leaving the direct URL stops future submissions. Deploy the RPC migration before enabling live import on clients.
 

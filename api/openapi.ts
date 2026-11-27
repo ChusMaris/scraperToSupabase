@@ -82,7 +82,7 @@ export const openApiDocument = {
       post: {
         tags: ['Federación'],
         summary: 'Importar o reemplazar un snapshot de partido directo',
-        description: 'Endpoint exclusivo para MatchOnline. Repetir liveMatchId reemplaza atómicamente los datos del snapshot; la importación federativa original permanece en /api/federation/import.',
+        description: 'Endpoint exclusivo para MatchOnline. Repetir liveMatchId reemplaza atómicamente los datos del snapshot. Si faltan estadísticas individuales en boxscore, deriva puntos de las transiciones PBP y faltas personales de eventos F1; la importación federativa original permanece sin este mapeo en /api/federation/import.',
         requestBody: {
           required: true,
           content: {

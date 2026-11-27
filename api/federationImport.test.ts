@@ -157,6 +157,98 @@ test('uses play-by-play actor identity for players and retains events without ac
   }]);
 });
 
+test('derives missing live points and fouls from play-by-play but leaves legacy stats unchanged', () => {
+  const sparseStatsPayload = {
+    ...statsPayload,
+    header: {
+      ...statsPayload.header,
+      score: { local: 2, visitor: 1 }
+    },
+    boxscore: [{
+      period: 0,
+      local: { players: [{ uuid: playerUuid }], accumulated: {}, computed: {}, advanced: {} },
+      visitor: { players: [], accumulated: {}, computed: {}, advanced: {} }
+    }]
+  };
+  const sparsePbpPayload = {
+    playByPlay: [
+      {
+        eventTypeCode: 'INIPER',
+        period: 1,
+        localScore: 0,
+        visitorScore: 0
+      },
+      {
+        eventTypeCode: 'D2',
+        period: 1,
+        localScore: 2,
+        visitorScore: 0,
+        uuid: playerUuid,
+        actorName: 'Player One',
+        dorsal: '7',
+        teamUuid: localTeamUuid
+      },
+      {
+        eventTypeCode: 'F1',
+        period: 1,
+        localScore: 2,
+        visitorScore: 0,
+        uuid: playerUuid,
+        actorName: 'Player One',
+        dorsal: '7',
+        teamUuid: localTeamUuid
+      },
+      {
+        eventTypeCode: 'D1',
+        period: 1,
+        localScore: 2,
+        visitorScore: 1,
+        uuid: 'bca7d46a-76b0-4797-a7b1-a92a3895db10',
+        actorName: 'Player Two',
+        dorsal: '8',
+        teamUuid: visitorTeamUuid
+      }
+    ]
+  };
+
+  const live = normalizeFederationMatch(sparseStatsPayload, sparsePbpPayload, {
+    derivePlayerStatsFromPlayByPlay: true
+  });
+  const livePlayerOne = live.playerStats.find(stat => stat.playerId === live.players
+    .find(player => player.externalUuid === playerUuid)?.id);
+  const livePlayerTwo = live.playerStats.find(stat => stat.playerName === 'Player Two');
+
+  assert.equal(livePlayerOne?.pts, 2);
+  assert.equal(livePlayerOne?.fc, 1);
+  assert.equal(livePlayerTwo?.pts, 1);
+  assert.equal(livePlayerTwo?.fc, 0);
+
+  const legacy = normalizeFederationMatch(sparseStatsPayload, sparsePbpPayload);
+  assert.equal(legacy.playerStats.length, 0);
+
+  const statsWithPlayerValues = {
+    ...sparseStatsPayload,
+    boxscore: [{
+      ...sparseStatsPayload.boxscore[0],
+      local: {
+        ...sparseStatsPayload.boxscore[0].local,
+        players: [{
+          uuid: playerUuid,
+          name: 'Player One',
+          dorsal: '7',
+          data: { score: 12, personal: 3 }
+        }]
+      }
+    }]
+  };
+  const prioritized = normalizeFederationMatch(statsWithPlayerValues, sparsePbpPayload, {
+    derivePlayerStatsFromPlayByPlay: true
+  });
+  const prioritizedPlayer = prioritized.playerStats.find(stat => stat.playerName === 'Player One');
+  assert.equal(prioritizedPlayer?.pts, 12);
+  assert.equal(prioritizedPlayer?.fc, 3);
+});
+
 test('normalizes live player score and personal fouls from the streaming data fields', () => {
   const liveStatsPayload = {
     ...statsPayload,
