@@ -57,6 +57,10 @@ For live snapshots, the API SHALL link an event to a player using the PBP actor 
 - **WHEN** a player's period-zero boxscore record has no numeric values but another period has numeric statistics
 - **THEN** the API persists statistics from the available period instead of dropping that player's row
 
+#### Scenario: Normalize player values from the live streaming schema
+- **WHEN** a live boxscore player provides points and personal fouls as `data.score` and `data.personal`
+- **THEN** the API normalizes and persists those values as player points and fouls
+
 #### Scenario: Event has no movement UUID
 - **WHEN** a PBP event has an actor UUID but no movement UUID
 - **THEN** the API generates a unique movement identity instead of reusing the actor UUID

@@ -19,6 +19,7 @@
 - [x] 3.6 Keep shot UUIDs distinct from player UUIDs, namespace them by live match, and deduplicate repeated shot IDs before calling the snapshot RPC.
 - [x] 3.7 Preserve federation playing time as integer seconds in live and legacy persistence, with regression coverage.
 - [x] 3.8 Fall back to a numeric player-stat record from another period when the cumulative period-zero record has no numeric values; log how many player-stat rows the live snapshot will persist.
+- [x] 3.9 Normalize live player points and fouls from the streaming schema's `data.score` and `data.personal` fields.
 
 ## 4. Document and validate the API contract
 

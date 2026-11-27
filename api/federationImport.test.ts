@@ -157,6 +157,29 @@ test('uses play-by-play actor identity for players and retains events without ac
   }]);
 });
 
+test('normalizes live player score and personal fouls from the streaming data fields', () => {
+  const liveStatsPayload = {
+    ...statsPayload,
+    boxscore: [{
+      ...statsPayload.boxscore[0],
+      local: {
+        ...statsPayload.boxscore[0].local,
+        players: [{
+          uuid: playerUuid,
+          name: 'Player One',
+          dorsal: '7',
+          data: { score: 12, personal: 3 }
+        }]
+      }
+    }]
+  };
+  const normalized = normalizeFederationMatch(liveStatsPayload, pbpPayload);
+  const playerStat = normalized.playerStats.find(stat => stat.playerId === normalized.players[0].id);
+
+  assert.equal(playerStat?.pts, 12);
+  assert.equal(playerStat?.fc, 3);
+});
+
 test('links named PBP actors by name, dorsal, and team when a UUID is absent', () => {
   const normalized = normalizeFederationMatch(statsPayload, {
     playByPlay: [{

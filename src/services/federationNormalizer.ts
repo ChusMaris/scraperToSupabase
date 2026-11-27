@@ -395,6 +395,8 @@ export const normalizeFederationMatch = (
           const acc = player.accumulated ?? {};
           const comp = player.computed ?? {};
           const adv = player.advanced ?? {};
+          const data = player.data ?? {};
+          const stats = player.stats ?? {};
           playerStats.push({
             period: Number(boxscoreEntry.period ?? 0),
             teamId,
@@ -403,7 +405,12 @@ export const normalizeFederationMatch = (
             dorsal: textValue(player.dorsal),
             captain: Boolean(player.captain),
             starting: Boolean(player.starting),
-            pts: toNumber(acc.pts) ?? undefined,
+            pts: toNumber(acc.pts)
+              ?? toNumber(data.score)
+              ?? toNumber(stats.points)
+              ?? toNumber(player.points)
+              ?? toNumber(player.score)
+              ?? undefined,
             t2m: toNumber(acc.t2m) ?? undefined,
             t2a: toNumber(acc.t2a) ?? undefined,
             t3m: toNumber(acc.t3m) ?? undefined,
@@ -412,7 +419,12 @@ export const normalizeFederationMatch = (
             fta: toNumber(acc.fta) ?? undefined,
             fgm: toNumber(acc.fgm) ?? undefined,
             fga: toNumber(acc.fga) ?? undefined,
-            fc: toNumber(acc.fc) ?? undefined,
+            fc: toNumber(acc.fc)
+              ?? toNumber(data.personal)
+              ?? toNumber(stats.fouls)
+              ?? toNumber(player.fouls)
+              ?? toNumber(player.personalFouls)
+              ?? undefined,
             secondsPlayed: toNumber(comp.seconds) ?? undefined,
             minLabel: comp.min ?? null,
             onCourtPlusMinus: toNumber(comp.onCourtPlusMinus),
