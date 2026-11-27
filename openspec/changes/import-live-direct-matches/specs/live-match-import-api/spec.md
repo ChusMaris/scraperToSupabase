@@ -24,7 +24,7 @@ The API SHALL preserve `POST /api/federation/import` as the original federation-
 - **THEN** it rejects the request with a non-success response and an explicit validation error
 
 ### Requirement: Replace match data on repeated imports without duplicates
-For repeated snapshots with the same `liveMatchId`, the API SHALL update the existing match and replace its match-specific statistics, shots, score evolution, and movements with the latest snapshot. It SHALL NOT create duplicate match or child rows for data repeated across snapshots.
+For repeated snapshots with the same `liveMatchId`, the API SHALL update the existing match and replace its score evolution and movements with the latest snapshot. It SHALL upsert numeric player statistics without deleting previously stored player rows that are absent from or omitted by the latest snapshot. Shot details SHALL be replaced only when the latest snapshot includes shot rows. It SHALL NOT create duplicate match or child rows for data repeated across snapshots.
 
 #### Scenario: Reimport an unchanged snapshot
 - **WHEN** the API receives the same live match snapshot more than once with the same `liveMatchId`
@@ -33,6 +33,10 @@ For repeated snapshots with the same `liveMatchId`, the API SHALL update the exi
 #### Scenario: Reimport a snapshot with new movements
 - **WHEN** the API receives a later snapshot for an existing `liveMatchId` containing additional movements or updated scores
 - **THEN** the same match is retained and its associated data reflects the latest snapshot, including the new movements
+
+#### Scenario: Reimport a snapshot without player statistics
+- **WHEN** a later snapshot for an existing `liveMatchId` contains no numeric player-stat rows
+- **THEN** the API updates the match, score evolution, and movements without deleting previously stored player-stat rows
 
 #### Scenario: Reject an incomplete snapshot
 - **WHEN** a live snapshot lacks fields required by the existing normalizer or persistence layer
@@ -69,12 +73,16 @@ For live snapshots, the API SHALL link an event to a player using the PBP actor 
 - **WHEN** two live matches contain the same provider movement UUID
 - **THEN** the API persists distinct movement UUIDs scoped to each match
 
-### Requirement: Replace a live snapshot atomically
-For requests to `/api/federation/live-import`, the API SHALL upsert the match and replace its match-specific statistics, shots, score evolution, and movements within one database transaction. If the replacement fails, the previous successfully persisted match and its associated data SHALL remain intact. Requests to `/api/federation/import` SHALL continue through the existing persistence path and SHALL NOT invoke the live snapshot RPC.
+### Requirement: Persist live snapshots atomically without losing omitted player stats
+For requests to `/api/federation/live-import`, the API SHALL upsert the match, player statistics, shots, score evolution, and movements within one database transaction. It SHALL upsert numeric player-stat rows without deleting previously stored player rows omitted by a later snapshot, and SHALL replace shot details only when new shot rows are supplied. Score evolution and movements SHALL reflect the latest snapshot. If the transaction fails, the previously persisted match and associated data SHALL remain intact. Requests to `/api/federation/import` SHALL continue through the existing persistence path and SHALL NOT invoke the live snapshot RPC.
 
-#### Scenario: Successful live snapshot replacement
+#### Scenario: Successful live snapshot update
 - **WHEN** a valid repeated snapshot is persisted for an existing `liveMatchId`
-- **THEN** one match remains and its associated rows reflect only the newest complete snapshot
+- **THEN** one match remains, provided player-stat rows are updated without duplicates, and score evolution and movements reflect the newest snapshot
+
+#### Scenario: Later snapshot omits a previously stored player
+- **WHEN** a later snapshot has numeric stats for some players but omits another player with previously stored stats
+- **THEN** the omitted player's previous stats remain while supplied player rows are updated
 
 #### Scenario: Live snapshot write fails
 - **WHEN** any match-specific row in the transactional replacement fails to write

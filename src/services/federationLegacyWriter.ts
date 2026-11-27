@@ -119,6 +119,9 @@ const persistLiveMatchSnapshot = async (
     }];
   });
   log(`Estadísticas de jugador preparadas: ${playerStatRows.length} filas para ${normalized.players.length} jugadores.`, 'info');
+  console.info(
+    `[api] Live match ${matchRow.id_match_extern}: sending ${playerStatRows.length} player-stat rows for ${normalized.players.length} players.`
+  );
 
   const shotsByUuid = new Map<string, Record<string, unknown>>();
   for (const shot of normalized.shots) {

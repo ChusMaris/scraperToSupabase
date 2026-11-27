@@ -20,6 +20,7 @@
 - [x] 3.7 Preserve federation playing time as integer seconds in live and legacy persistence, with regression coverage.
 - [x] 3.8 Fall back to a numeric player-stat record from another period when the cumulative period-zero record has no numeric values; log how many player-stat rows the live snapshot will persist.
 - [x] 3.9 Normalize live player points and fouls from the streaming schema's `data.score` and `data.personal` fields.
+- [x] 3.10 Preserve already persisted player statistics when a later live snapshot contains no numeric player-stat rows; upsert rows provided by later snapshots.
 
 ## 4. Document and validate the API contract
 
