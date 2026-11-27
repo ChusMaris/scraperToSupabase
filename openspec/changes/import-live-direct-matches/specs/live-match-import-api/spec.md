@@ -102,3 +102,10 @@ The API SHALL persist federation player playing time as integer seconds in `tiem
 #### Scenario: Persist a legacy federation import time
 - **WHEN** a federation import without `liveMatchId` reports player time in seconds
 - **THEN** the API persists the integer seconds unchanged in `tiempo_jugado`
+
+### Requirement: Return safe live player-stat diagnostics
+Successful responses from `/api/federation/live-import` SHALL include counts for source boxscore players, normalized players, normalized player-stat records, records with numeric values, and rows sent to the live snapshot RPC. Diagnostics SHALL contain counts only and SHALL NOT expose player names or statistic values.
+
+#### Scenario: Diagnose a live snapshot's player-stat pipeline
+- **WHEN** the live endpoint successfully normalizes and persists a snapshot
+- **THEN** the response reports the source, normalization, and RPC row counts without player data

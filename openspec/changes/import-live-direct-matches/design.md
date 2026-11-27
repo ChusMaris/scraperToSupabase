@@ -36,6 +36,7 @@ En cada importación, el escritor elimina los movimientos, evolución y estadís
 6. **Hacer atómica la actualización live.** Añadir una RPC SQL `SECURITY INVOKER` con `search_path` fijo y permiso de ejecución concedido solo a `service_role`. La API usa una clave service-role exclusivamente para esta RPC; mantiene el cliente anon para preparar catálogos, equipos, jugadores y plantillas. Así se evitan políticas RLS incompletas sin abrir inserciones generales ni exponer la RPC a `anon`.
 7. **Validar antes de escribir.** Rechazar ID no numérico, fecha/marcador/equipos inválidos y estructuras incompletas de stats/PBP antes de tocar la base de datos. No convertir campos ausentes en datos ficticios.
 8. **Preservar segundos en la persistencia.** La federación entrega `computed.seconds` en segundos y la columna legacy `tiempo_jugado` es `integer`. Ambos escritores federativos conservan los segundos; Stats es responsable de formatear el valor como `MM:SS` y de convertirlo a minutos solo para agregaciones.
+9. **Devolver diagnósticos de conteo en el flujo live.** La respuesta correcta de `/api/federation/live-import` incluye conteos de jugadores fuente, jugadores normalizados, registros con datos numéricos y filas enviadas a la RPC. No incluir nombres ni valores estadísticos; los conteos permiten diagnosticar desde el navegador del cliente sin acceder a logs del servidor.
 
 ## Risks / Trade-offs
 

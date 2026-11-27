@@ -138,6 +138,12 @@ test('uses the direct-match ID as the stable legacy match identity when provided
   assert.equal(result.externalMatchId, '302113');
   const rpcCall = operations.find(operation => operation.table === 'replace_live_match_snapshot' && operation.method === 'rpc');
   assert.equal(rpcCall?.value.p_match.id_match_extern, '302113');
+  const rpcPlayerStats = rpcCall?.value.p_player_stats;
+  assert.ok(Array.isArray(rpcPlayerStats));
+  assert.equal(result.statsDiagnostics.normalizedPlayers, normalized.players.length);
+  assert.equal(result.statsDiagnostics.normalizedPlayerStatRecords, normalized.playerStats.length);
+  assert.equal(result.statsDiagnostics.playerStatsRowsSentToRpc, rpcPlayerStats.length);
+  assert.ok(result.statsDiagnostics.numericPlayerStatRecords > 0);
   assert.equal(operations.some(operation => operation.table === 'partidos' && operation.method === 'upsert'), false);
   assert.equal(operations.some(operation => operation.table === 'partido_movimientos' && operation.method === 'delete'), false);
 });

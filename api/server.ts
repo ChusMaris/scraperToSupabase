@@ -165,6 +165,37 @@ const createFederationImportHandler = (mode: 'legacy' | 'live') => async (req: e
   }
 
   const wantsEventStream = req.get('accept')?.includes('text/event-stream') ?? false;
+  const countBoxscorePlayers = (boxscore: unknown): number => {
+    if (!Array.isArray(boxscore)) return 0;
+    const identities = new Set<string>();
+
+    for (const [periodIndex, period] of boxscore.entries()) {
+      if (!period || typeof period !== 'object') continue;
+      const periodData = period as Record<string, unknown>;
+      for (const side of ['local', 'visitor'] as const) {
+        const team = periodData[side];
+        if (!team || typeof team !== 'object') continue;
+        const roster = (team as Record<string, unknown>).players;
+        if (!Array.isArray(roster)) continue;
+
+        for (const [playerIndex, player] of roster.entries()) {
+          if (!player || typeof player !== 'object') {
+            identities.add(`${side}:${periodIndex}:${playerIndex}`);
+            continue;
+          }
+          const record = player as Record<string, unknown>;
+          const uuid = typeof record.uuid === 'string' && record.uuid.trim() ? record.uuid.trim() : null;
+          const name = typeof record.name === 'string' ? record.name.trim() : '';
+          const dorsal = typeof record.dorsal === 'string' || typeof record.dorsal === 'number'
+            ? String(record.dorsal)
+            : '';
+          identities.add(uuid ?? `${side}:${name}:${dorsal || playerIndex}`);
+        }
+      }
+    }
+
+    return identities.size;
+  };
   const writeEvent = (event: Record<string, unknown>) => {
     if (wantsEventStream && !res.writableEnded) {
       res.write(`data: ${JSON.stringify(event)}\n\n`);
@@ -217,12 +248,21 @@ const createFederationImportHandler = (mode: 'legacy' | 'live') => async (req: e
       liveMatchId,
       supabaseServiceRole ?? undefined
     );
+    const responseResult = mode === 'live'
+      ? {
+          ...result,
+          statsDiagnostics: {
+            ...('statsDiagnostics' in result ? result.statsDiagnostics : {}),
+            sourceBoxscorePlayers: countBoxscorePlayers(statsPayload?.boxscore)
+          }
+        }
+      : result;
 
     if (wantsEventStream) {
-      writeEvent({ type: 'complete', result });
+      writeEvent({ type: 'complete', result: responseResult });
       res.end();
     } else {
-      res.status(200).json({ ok: true, result });
+      res.status(200).json({ ok: true, result: responseResult });
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown import error';

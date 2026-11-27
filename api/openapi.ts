@@ -108,7 +108,39 @@ export const openApiDocument = {
             }
           }
         },
-        responses: { '200': { description: 'Snapshot del partido directo importado' }, '400': { description: 'Snapshot o liveMatchId no válido' }, '503': { description: 'Importación en directo no configurada' }, '500': { description: 'Error durante la importación' } }
+        responses: {
+          '200': {
+            description: 'Snapshot importado; result.statsDiagnostics contiene conteos del boxscore, normalización y filas enviadas a la RPC',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    ok: { type: 'boolean' },
+                    result: {
+                      type: 'object',
+                      properties: {
+                        statsDiagnostics: {
+                          type: 'object',
+                          properties: {
+                            sourceBoxscorePlayers: { type: 'integer' },
+                            normalizedPlayers: { type: 'integer' },
+                            normalizedPlayerStatRecords: { type: 'integer' },
+                            numericPlayerStatRecords: { type: 'integer' },
+                            playerStatsRowsSentToRpc: { type: 'integer' }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          '400': { description: 'Snapshot o liveMatchId no válido' },
+          '503': { description: 'Importación en directo no configurada' },
+          '500': { description: 'Error durante la importación' }
+        }
       }
     },
     '/api/federation/live-score': {

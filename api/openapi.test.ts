@@ -40,9 +40,37 @@ test('documents separate legacy and direct-match import endpoints', () => {
         };
       };
     };
+    responses: {
+      '200': {
+        content: {
+          'application/json': {
+            schema: {
+              properties: {
+                result: {
+                  properties: {
+                    statsDiagnostics: { properties: Record<string, unknown> };
+                  };
+                };
+              };
+            };
+          };
+        };
+      };
+    };
   };
   assert.equal('liveMatchId' in legacyOperation.requestBody.content['application/json'].schema.properties, false);
   const liveSchema = liveOperation.requestBody.content['application/json'].schema.allOf[1];
   assert.ok(liveSchema.required?.includes('liveMatchId'));
   assert.ok(liveSchema.properties?.liveMatchId);
+  assert.deepEqual(
+    Object.keys(liveOperation.responses['200'].content['application/json'].schema.properties.result
+      .properties.statsDiagnostics.properties).sort(),
+    [
+      'normalizedPlayerStatRecords',
+      'normalizedPlayers',
+      'numericPlayerStatRecords',
+      'playerStatsRowsSentToRpc',
+      'sourceBoxscorePlayers'
+    ]
+  );
 });

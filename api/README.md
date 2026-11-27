@@ -83,6 +83,8 @@ For a live import, both payloads must contain the complete federation structure:
 
 The extension user selects the season, category, competition, matchday, and refresh interval once for the direct-match ID, then explicitly starts or stops import. Leaving the direct URL stops future submissions. Deploy the RPC migration before enabling live import on clients.
 
+Successful responses from `/api/federation/live-import` include `result.statsDiagnostics` with counts for distinct players in the source boxscore, normalized players, normalized player-stat records (including those with numeric values), and player-stat rows sent to the snapshot RPC. These counts contain no player names or statistic values and help identify whether missing statistics originated in the captured payload, normalization, or persistence.
+
 ## Complementary player statistics
 
 The Chrome extension uses a separate endpoint. Catalog options are returned at the requested level and filtered by their selected parents:

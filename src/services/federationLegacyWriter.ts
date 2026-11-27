@@ -60,7 +60,11 @@ const persistLiveMatchSnapshot = async (
   snapshotDatabase: any,
   teamIds: Map<string, string>,
   log: (message: string, type?: 'info' | 'success' | 'error' | 'data') => void
-): Promise<string> => {
+): Promise<{
+  matchId: string;
+  playerStatsRowsSentToRpc: number;
+  numericPlayerStatRecords: number;
+}> => {
   const playerIds = new Map<string, string>();
   const playerStats = new Map<string, FederationNormalizedMatch['playerStats'][number]>();
   const numericStatFields = [
@@ -225,7 +229,11 @@ const persistLiveMatchSnapshot = async (
     throw new Error('Sustitución transaccional del snapshot: la RPC no devolvió el ID del partido.');
   }
   log('Snapshot sustituido de forma transaccional.', 'success');
-  return matchId;
+  return {
+    matchId,
+    playerStatsRowsSentToRpc: playerStatRows.length,
+    numericPlayerStatRecords: normalized.playerStats.filter(hasNumericStats).length
+  };
 };
 
 export const persistFederationMatchToLegacy = async (
@@ -316,7 +324,15 @@ export const persistFederationMatchToLegacy = async (
     jornada: matchDay
   };
   if (liveMatchId) {
-    const matchId = await persistLiveMatchSnapshot(normalized, matchRow, database, snapshotDatabase, teamIds, log);
+    const snapshotResult = await persistLiveMatchSnapshot(
+      normalized,
+      matchRow,
+      database,
+      snapshotDatabase,
+      teamIds,
+      log
+    );
+    const matchId = snapshotResult.matchId;
     log(`Importación completa. Clave legacy ${legacyMatchId}; fecha ${matchDate}; marcador ${localScore}-${visitorScore}.`, 'success');
     return {
       matchId,
@@ -331,7 +347,13 @@ export const persistFederationMatchToLegacy = async (
       jornada: matchDay,
       puntosLocal: localScore,
       puntosVisitante: visitorScore,
-      score: `${localScore}-${visitorScore}`
+      score: `${localScore}-${visitorScore}`,
+      statsDiagnostics: {
+        normalizedPlayers: normalized.players.length,
+        normalizedPlayerStatRecords: normalized.playerStats.length,
+        numericPlayerStatRecords: snapshotResult.numericPlayerStatRecords,
+        playerStatsRowsSentToRpc: snapshotResult.playerStatsRowsSentToRpc
+      }
     };
   }
 
