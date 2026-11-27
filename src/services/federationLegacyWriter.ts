@@ -63,17 +63,20 @@ const persistLiveMatchSnapshot = async (
 ): Promise<string> => {
   const playerIds = new Map<string, string>();
   const playerStats = new Map<string, FederationNormalizedMatch['playerStats'][number]>();
-  for (const stat of normalized.playerStats) {
-    if (stat.period === 0 || !playerStats.has(stat.playerId)) {
-      playerStats.set(stat.playerId, stat);
-    }
-  }
-
   const numericStatFields = [
     'pts', 't2m', 't2a', 't3m', 't3a', 'ftm', 'fta', 'fgm', 'fga', 'fc', 'secondsPlayed'
   ] as const;
   const hasNumericStats = (stat: FederationNormalizedMatch['playerStats'][number] | undefined) =>
     Boolean(stat && numericStatFields.some(field => typeof stat[field] === 'number' && Number.isFinite(stat[field])));
+
+  for (const stat of normalized.playerStats) {
+    const current = playerStats.get(stat.playerId);
+    if (!current
+      || (stat.period === 0 && hasNumericStats(stat))
+      || (!hasNumericStats(current) && hasNumericStats(stat))) {
+      playerStats.set(stat.playerId, stat);
+    }
+  }
 
   log(`Preparando datos de ${normalized.players.length} jugadores del snapshot...`, 'info');
   for (const player of normalized.players) {
@@ -115,6 +118,7 @@ const persistLiveMatchSnapshot = async (
       t3_intentados: stat.t3a ?? 0
     }];
   });
+  log(`Estadísticas de jugador preparadas: ${playerStatRows.length} filas para ${normalized.players.length} jugadores.`, 'info');
 
   const shotsByUuid = new Map<string, Record<string, unknown>>();
   for (const shot of normalized.shots) {

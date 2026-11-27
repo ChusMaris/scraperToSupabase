@@ -53,6 +53,10 @@ For live snapshots, the API SHALL link an event to a player using the PBP actor 
 - **WHEN** a named PBP actor has numeric player statistics in the latest boxscore
 - **THEN** the API links the actor to that boxscore player and persists the available statistics
 
+#### Scenario: Fall back to a period stat when cumulative values are absent
+- **WHEN** a player's period-zero boxscore record has no numeric values but another period has numeric statistics
+- **THEN** the API persists statistics from the available period instead of dropping that player's row
+
 #### Scenario: Event has no movement UUID
 - **WHEN** a PBP event has an actor UUID but no movement UUID
 - **THEN** the API generates a unique movement identity instead of reusing the actor UUID

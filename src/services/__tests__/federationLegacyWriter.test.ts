@@ -170,6 +170,50 @@ test('preserves federation playing time as seconds in live and legacy imports', 
   assert.equal(legacyRows[0].value.tiempo_jugado, expectedSeconds);
 });
 
+test('falls back to a period stat when the cumulative player stat has no numeric values', async () => {
+  const normalized = normalizeFederationMatch(stats, pbp);
+  const cumulativeStat = normalized.playerStats.find(stat => stat.period === 0);
+  assert.ok(cumulativeStat);
+  const periodStat = normalized.playerStats.find(stat =>
+    stat.playerId === cumulativeStat.playerId && stat.period !== 0
+  );
+  assert.ok(periodStat);
+  assert.equal(typeof periodStat.pts, 'number');
+
+  Object.assign(cumulativeStat, {
+    pts: undefined,
+    t2m: undefined,
+    t2a: undefined,
+    t3m: undefined,
+    t3a: undefined,
+    ftm: undefined,
+    fta: undefined,
+    fgm: undefined,
+    fga: undefined,
+    fc: undefined,
+    secondsPlayed: undefined
+  });
+
+  const liveDb = createRecordingDatabase();
+  await persistFederationMatchToLegacy(
+    normalized,
+    { temporada: '2026/27', categoria: normalized.category.name, competicion: normalized.competition.name },
+    7,
+    undefined,
+    liveDb.database,
+    undefined,
+    '302113'
+  );
+
+  const liveRows = liveDb.operations.find(operation => operation.table === 'replace_live_match_snapshot')
+    ?.value.p_player_stats as Array<{ puntos: number }>;
+  const expectedStatPlayers = new Set(normalized.playerStats
+    .filter(stat => ['pts', 't2m', 't2a', 't3m', 't3a', 'ftm', 'fta', 'fgm', 'fga', 'fc', 'secondsPlayed']
+      .some(field => typeof stat[field as keyof typeof stat] === 'number'))
+    .map(stat => stat.playerId));
+  assert.equal(liveRows.length, expectedStatPlayers.size);
+});
+
 test('uses a separate service-role database client for the live snapshot RPC', async () => {
   const normalized = normalizeFederationMatch(stats, pbp);
   const { database: anonDatabase, operations: anonOperations } = createRecordingDatabase();
