@@ -69,6 +69,18 @@ For live snapshots, the API SHALL link an event to a player using the PBP actor 
 - **WHEN** the live boxscore contains only player UUIDs and empty statistics, while PBP contains attributed score transitions and `F1` events
 - **THEN** the API persists the actor's points from the score increments and one personal foul per `F1` event, without changing the legacy import behavior
 
+#### Scenario: Derive live player plus-minus
+- **WHEN** a live boxscore omits player `onCourtPlusMinus` and PBP contains attributed score transitions and substitutions
+- **THEN** the API derives each player's plus-minus from score differentials during their on-court intervals and persists it as `mas_menos`, without changing the legacy import behavior
+
+#### Scenario: Infer the initial live lineup only when unambiguous
+- **WHEN** the live boxscore has no declared starters
+- **THEN** the API infers the initial lineup only when first-period PBP identifies exactly five starters for each team and includes matching initial movements in the snapshot; otherwise it leaves starter plus-minus uncalculated
+
+#### Scenario: Preserve the previous live plus-minus when a snapshot cannot derive it
+- **WHEN** a repeated live snapshot omits or cannot derive a player's plus-minus
+- **THEN** the transactional upsert retains that player's previously persisted `mas_menos`
+
 #### Scenario: Event has no movement UUID
 - **WHEN** a PBP event has an actor UUID but no movement UUID
 - **THEN** the API generates a unique movement identity instead of reusing the actor UUID

@@ -23,9 +23,12 @@
 - [x] 3.10 Preserve already persisted player statistics when a later live snapshot contains no numeric player-stat rows; upsert rows provided by later snapshots.
 - [x] 3.11 Return safe source, normalization, and RPC row counts from live imports for browser diagnostics.
 - [x] 3.12 Derive missing live player points from PBP score transitions and personal fouls from `F1`; preserve boxscore precedence and legacy behavior with regression tests.
+- [x] 3.13 Derive live player `mas_menos` from score changes and on-court intervals, inferring the initial lineup only when exactly five candidates per team are identified.
+- [x] 3.14 Persist live `mas_menos` through the snapshot RPC and retain the prior value when a later snapshot cannot derive it; keep legacy persistence unchanged.
 
 ## 4. Document and validate the API contract
 
 - [x] 4.1 Update OpenAPI and API documentation with `liveMatchId`, the accepted snapshot shape, and repeated-import semantics.
 - [x] 4.2 Run targeted API tests and the API TypeScript build.
 - [x] 4.3 Document both federation import routes separately and cover their route-specific request validation.
+- [x] 4.4 Add focused plus-minus tests and run the live-import API/type checks.

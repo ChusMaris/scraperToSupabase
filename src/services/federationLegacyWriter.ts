@@ -1,4 +1,5 @@
 import type { FederationNormalizedMatch } from './federationNormalizer.js';
+import { deriveLivePlayerPlusMinus } from './federationLivePlusMinus.js';
 
 export interface FederationLegacyMetadata {
   temporada: string;
@@ -59,6 +60,7 @@ const persistLiveMatchSnapshot = async (
   database: any,
   snapshotDatabase: any,
   teamIds: Map<string, string>,
+  isMini: boolean,
   log: (message: string, type?: 'info' | 'success' | 'error' | 'data') => void
 ): Promise<{
   matchId: string;
@@ -68,10 +70,42 @@ const persistLiveMatchSnapshot = async (
   const playerIds = new Map<string, string>();
   const playerStats = new Map<string, FederationNormalizedMatch['playerStats'][number]>();
   const numericStatFields = [
-    'pts', 't2m', 't2a', 't3m', 't3a', 'ftm', 'fta', 'fgm', 'fga', 'fc', 'secondsPlayed'
+    'pts', 't2m', 't2a', 't3m', 't3a', 'ftm', 'fta', 'fgm', 'fga', 'fc', 'secondsPlayed',
+    'onCourtPlusMinus'
   ] as const;
   const hasNumericStats = (stat: FederationNormalizedMatch['playerStats'][number] | undefined) =>
     Boolean(stat && numericStatFields.some(field => typeof stat[field] === 'number' && Number.isFinite(stat[field])));
+
+  const livePlusMinus = deriveLivePlayerPlusMinus({
+    localTeamId: normalized.match.localTeamId,
+    visitorTeamId: normalized.match.visitorTeamId,
+    players: normalized.players,
+    events: normalized.events
+  }, isMini);
+  const playersById = new Map(normalized.players.map(player => [player.id, player]));
+  for (const [playerId, onCourtPlusMinus] of livePlusMinus.plusMinusByPlayer) {
+    const playerRecords = normalized.playerStats.filter(stat => stat.playerId === playerId);
+    const target = playerRecords.find(stat => stat.period === 0) ?? playerRecords[0];
+    if (target) {
+      if (target.onCourtPlusMinus === null || target.onCourtPlusMinus === undefined) {
+        target.onCourtPlusMinus = onCourtPlusMinus;
+      }
+      continue;
+    }
+
+    const player = playersById.get(playerId);
+    if (!player?.teamId) continue;
+    normalized.playerStats.push({
+      period: 0,
+      teamId: player.teamId,
+      playerId,
+      playerName: player.name,
+      dorsal: player.dorsal,
+      captain: player.captain,
+      starting: player.starting,
+      onCourtPlusMinus
+    });
+  }
 
   for (const stat of normalized.playerStats) {
     const current = playerStats.get(stat.playerId);
@@ -119,7 +153,8 @@ const persistLiveMatchSnapshot = async (
       t3_anotados: stat.t3m ?? 0,
       t1_intentados: stat.fta ?? 0,
       t2_intentados: stat.t2a ?? 0,
-      t3_intentados: stat.t3a ?? 0
+      t3_intentados: stat.t3a ?? 0,
+      mas_menos: stat.onCourtPlusMinus ?? null
     }];
   });
   log(`Estadísticas de jugador preparadas: ${playerStatRows.length} filas para ${normalized.players.length} jugadores.`, 'info');
@@ -183,14 +218,15 @@ const persistLiveMatchSnapshot = async (
       event_uuid: `live_${String(matchRow.id_match_extern)}_event_${event.eventUuid}`
     };
   });
+  const startingPlayerIds = livePlusMinus.initialPlayerIds;
   const startingRows = normalized.players.flatMap(player => {
-    if (!player.starting) return [];
+    if (!startingPlayerIds.has(player.id)) return [];
     const teamDbId = player.teamId ? teamIds.get(player.teamId) : undefined;
     const playerDbId = playerIds.get(player.id);
     if (!teamDbId || !playerDbId) return [];
     return [{
       periodo: 1,
-      minuto: 6,
+      minuto: isMini ? 6 : 10,
       segundo: 0,
       tipo_movimiento: '112',
       descripcion: 'Entra al camp',
@@ -330,6 +366,7 @@ export const persistFederationMatchToLegacy = async (
       database,
       snapshotDatabase,
       teamIds,
+      categoryResult.es_mini === true,
       log
     );
     const matchId = snapshotResult.matchId;

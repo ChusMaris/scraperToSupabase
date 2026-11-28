@@ -13,7 +13,10 @@ const __dirname = dirname(__filename);
 const stats = JSON.parse(readFileSync(resolve(__dirname, '../../../stats.json'), 'utf8'));
 const pbp = JSON.parse(readFileSync(resolve(__dirname, '../../../pbp.json'), 'utf8'));
 
-const createRecordingDatabase = (rpcError: { message: string } | null = null) => {
+const createRecordingDatabase = (
+  rpcError: { message: string } | null = null,
+  categoryIsMini = false
+) => {
   const operations: Array<{ table: string; method: string; value?: any }> = [];
   let nextId = 0;
 
@@ -22,7 +25,10 @@ const createRecordingDatabase = (rpcError: { message: string } | null = null) =>
     const query: any = {
       upsert(value: any) {
         operations.push({ table, method: 'upsert', value });
-        data = { id: `${table}-${++nextId}` };
+        data = {
+          id: `${table}-${++nextId}`,
+          ...(table === 'categorias' ? { es_mini: categoryIsMini } : {})
+        };
         return query;
       },
       insert(value: any) {
@@ -140,6 +146,12 @@ test('uses the direct-match ID as the stable legacy match identity when provided
   assert.equal(rpcCall?.value.p_match.id_match_extern, '302113');
   const rpcPlayerStats = rpcCall?.value.p_player_stats;
   assert.ok(Array.isArray(rpcPlayerStats));
+  assert.ok(rpcPlayerStats.some((stat: { mas_menos?: number | null }) => typeof stat.mas_menos === 'number'));
+  const startingRows = rpcCall?.value.p_movements.filter((row: { event_uuid: string }) =>
+    row.event_uuid.includes('_starting_')
+  );
+  assert.equal(startingRows.length, 10);
+  assert.ok(startingRows.every((row: { minuto: number }) => row.minuto === 10));
   assert.equal(result.statsDiagnostics.normalizedPlayers, normalized.players.length);
   assert.equal(result.statsDiagnostics.normalizedPlayerStatRecords, normalized.playerStats.length);
   assert.equal(result.statsDiagnostics.playerStatsRowsSentToRpc, rpcPlayerStats.length);
@@ -174,6 +186,33 @@ test('preserves federation playing time as seconds in live and legacy imports', 
     operation.table === 'estadisticas_jugador_partido' && operation.method === 'upsert'
   );
   assert.equal(legacyRows[0].value.tiempo_jugado, expectedSeconds);
+  assert.equal('mas_menos' in legacyRows[0].value, false);
+});
+
+test('preserves boxscore plus-minus and uses six-minute starter markers for mini matches', async () => {
+  const normalized = normalizeFederationMatch(stats, pbp);
+  const firstPlayerStat = normalized.playerStats.find(stat => stat.playerId === normalized.players[0].id);
+  assert.ok(firstPlayerStat);
+  firstPlayerStat.onCourtPlusMinus = 99;
+
+  const { database, operations } = createRecordingDatabase(null, true);
+  await persistFederationMatchToLegacy(
+    normalized,
+    { temporada: '2026/27', categoria: normalized.category.name, competicion: normalized.competition.name },
+    7,
+    undefined,
+    database,
+    undefined,
+    '302113'
+  );
+
+  const rpcCall = operations.find(operation => operation.table === 'replace_live_match_snapshot');
+  assert.equal(rpcCall?.value.p_player_stats[0].mas_menos, 99);
+  const startingRows = rpcCall?.value.p_movements.filter((row: { event_uuid: string }) =>
+    row.event_uuid.includes('_starting_')
+  );
+  assert.ok(startingRows.length > 0);
+  assert.ok(startingRows.every((row: { minuto: number }) => row.minuto === 6));
 });
 
 test('falls back to a period stat when the cumulative player stat has no numeric values', async () => {

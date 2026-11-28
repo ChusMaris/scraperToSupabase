@@ -53,9 +53,9 @@ GET /api/federation/options
 
 This reads `temporadas`, `categorias`, `competiciones`, and `partidos` from the existing database.
 
-Federation imports are normalized and persisted to the existing legacy tables. Imports from a live `/directe/<id>` page include `liveMatchId`; that optional field selects the stable match identity and the atomic snapshot-replacement RPC.
+Federation imports are normalized and persisted to the existing legacy tables. Imports from a live `/directe/<id>` page use `POST /api/federation/live-import` with `liveMatchId`; that route selects the stable match identity and the atomic snapshot-replacement RPC. The original `POST /api/federation/import` route remains for the Scraper extension and rejects `liveMatchId`.
 
-Apply `supabase/migrations/20261109_replace_live_match_snapshot.sql`, `supabase/migrations/20261114_fix_live_match_snapshot_rls.sql`, `supabase/migrations/20261115_restrict_live_match_snapshot_rpc.sql`, and `supabase/migrations/20261127_preserve_live_player_statistics.sql` before enabling API clients that send `liveMatchId`. The latest migration upserts player stats when present and preserves existing rows when a snapshot omits numeric stats. Configure `SUPABASE_SERVICE_ROLE_KEY` on the API server: only the `service_role` can execute the atomic snapshot RPC, while requests without `liveMatchId` continue to use the existing persistence path.
+Apply `supabase/migrations/20261109_replace_live_match_snapshot.sql`, `supabase/migrations/20261114_fix_live_match_snapshot_rls.sql`, `supabase/migrations/20261115_restrict_live_match_snapshot_rpc.sql`, `supabase/migrations/20261127_preserve_live_player_statistics.sql`, and `supabase/migrations/20261128_store_live_player_plus_minus.sql` before enabling live imports. The RPC upserts player stats when present, preserves existing rows when a snapshot omits numeric stats, and stores the live-calculated `mas_menos`. Configure `SUPABASE_SERVICE_ROLE_KEY` on the API server: only the `service_role` can execute the atomic snapshot RPC, while legacy requests continue to use the existing persistence path.
 
 ```http
 POST /api/federation/import
@@ -74,12 +74,18 @@ Example body:
     "competicion": "FASE REGULAR",
     "jornada": 1
   },
-  "sourceUrl": "https://www.basquetcatala.cat/directe/302113",
-  "liveMatchId": "302113"
+  "sourceUrl": "https://www.basquetcatala.cat/directe/302113"
 }
 ```
 
-For a live import, both payloads must contain the complete federation structure: `statsPayload.header`, `statsPayload.boxscore`, and `pbpPayload.playByPlay`. Each request with the same `liveMatchId` updates the same match and atomically replaces its movements, score evolution, shots, and available player statistics with the received snapshot. Events without an actor remain match movements without a player association. If the boxscore omits numeric player statistics, the live endpoint derives points from attributed PBP score transitions and counts each `F1` event with a resolved player actor as one personal foul; numeric boxscore values take precedence. This derivation is not used by `/api/federation/import`.
+For the original import route, omit `liveMatchId`. Live snapshots use a separate request:
+
+```http
+POST /api/federation/live-import
+Content-Type: application/json
+```
+
+Add `"liveMatchId": "302113"` to the body above. For a live import, both payloads must contain the complete federation structure: `statsPayload.header`, `statsPayload.boxscore`, and `pbpPayload.playByPlay`. Each request with the same `liveMatchId` updates the same match and atomically replaces its movements, score evolution, shots, and available player statistics with the received snapshot. Events without an actor remain match movements without a player association. If the boxscore omits numeric player statistics, the live endpoint derives points from attributed PBP score transitions, counts each `F1` event with a resolved player actor as one personal foul, and calculates `mas_menos` from score changes while each player is on court. Initial starters are inferred only when PBP identifies exactly five per team; ambiguous lineups are not assigned a fabricated starter value. Numeric boxscore values take precedence. These derivations are not used by `/api/federation/import`.
 
 The extension user selects the season, category, competition, matchday, and refresh interval once for the direct-match ID, then explicitly starts or stops import. Leaving the direct URL stops future submissions. Deploy the RPC migration before enabling live import on clients.
 
