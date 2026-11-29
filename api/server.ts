@@ -2,8 +2,12 @@ import express from 'express';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { normalizeFederationMatch } from '../src/services/federationNormalizer.js';
-import { persistFederationMatchToLegacy } from '../src/services/federationLegacyWriter.js';
+import {
+  persistFederationMatchToLegacy,
+  StaleLiveSnapshotError
+} from '../src/services/federationLegacyWriter.js';
 import { getComplementaryStatsOptions, importComplementaryStats } from './complementaryStats.js';
+import { persistLiveScoreUpdate } from './liveScore.js';
 import {
   getLiveMatchId,
   validateFederationImportBody,
@@ -268,6 +272,17 @@ const createFederationImportHandler = (mode: 'legacy' | 'live') => async (req: e
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown import error';
+    if (error instanceof StaleLiveSnapshotError) {
+      console.info(`[api] Stale live snapshot ignored for match ${liveMatchId}.`);
+      if (wantsEventStream) {
+        writeEvent({ type: 'error', code: error.code, error: message });
+        res.end();
+      } else {
+        res.status(409).json({ ok: false, code: error.code, error: message });
+      }
+      return;
+    }
+
     console.error(`[api] ${mode === 'live' ? 'Live import' : 'Import'} failed:`, message);
     if (wantsEventStream) {
       writeEvent({ type: 'error', error: message });
@@ -305,18 +320,26 @@ app.post('/api/federation/live-score', async (req, res) => {
   try {
     const localScore = Number(req.body.localScore);
     const visitorScore = Number(req.body.visitorScore);
-    const { data, error } = await supabaseServiceRole
-      .from('partidos')
-      .update({ puntos_local: localScore, puntos_visitante: visitorScore })
-      .eq('id_match_extern', liveMatchId)
-      .select('id')
-      .maybeSingle();
-
-    if (error) throw new Error(error.message);
-    if (!data) {
+    const updateResult = await persistLiveScoreUpdate(
+      supabaseServiceRole,
+      liveMatchId,
+      localScore,
+      visitorScore
+    );
+    if (updateResult.status === 'not_found') {
       res.status(404).json({
         ok: false,
         error: `No live snapshot exists for match ${liveMatchId}; submit a full live-import first`
+      });
+      return;
+    }
+    if (updateResult.status === 'stale') {
+      console.info(`[api] Stale live score ignored: ${liveMatchId} ${localScore}-${visitorScore}.`);
+      res.status(409).json({
+        ok: false,
+        code: 'stale_live_score',
+        error: 'The incoming live score is lower than the persisted score.',
+        currentScore: updateResult.currentScore
       });
       return;
     }

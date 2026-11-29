@@ -7,6 +7,15 @@ export interface FederationLegacyMetadata {
   competicion: string;
 }
 
+export class StaleLiveSnapshotError extends Error {
+  readonly code = 'stale_live_snapshot';
+
+  constructor() {
+    super('The incoming live snapshot score is lower than the persisted score.');
+    this.name = 'StaleLiveSnapshotError';
+  }
+}
+
 const slugFromText = (value: string): string => {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'entity';
 };
@@ -255,6 +264,9 @@ const persistLiveMatchSnapshot = async (
     p_score_evolution: scoreEvolution,
     p_movements: uniqueMovementRows
   });
+  if (error?.code === 'P0001' && error.message === 'stale_live_snapshot') {
+    throw new StaleLiveSnapshotError();
+  }
   throwOnError('Sustitución transaccional del snapshot', error);
   const matchId = typeof data === 'string'
     ? data

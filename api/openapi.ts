@@ -138,6 +138,21 @@ export const openApiDocument = {
             }
           },
           '400': { description: 'Snapshot o liveMatchId no válido' },
+          '409': {
+            description: 'Snapshot descartado porque su marcador es inferior al ya guardado',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    ok: { type: 'boolean', enum: [false] },
+                    code: { type: 'string', enum: ['stale_live_snapshot'] },
+                    error: { type: 'string' }
+                  }
+                }
+              }
+            }
+          },
           '503': { description: 'Importación en directo no configurada' },
           '500': { description: 'Error durante la importación' }
         }
@@ -173,6 +188,28 @@ export const openApiDocument = {
           '200': { description: 'Marcador actualizado; los demás datos del snapshot no cambian' },
           '400': { description: 'ID o marcador no válido' },
           '404': { description: 'Aún no existe un snapshot completo para este partido' },
+          '409': {
+            description: 'Actualización descartada porque reduciría el marcador guardado',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    ok: { type: 'boolean', enum: [false] },
+                    code: { type: 'string', enum: ['stale_live_score'] },
+                    error: { type: 'string' },
+                    currentScore: {
+                      type: 'object',
+                      properties: {
+                        local: { type: 'integer', nullable: true },
+                        visitor: { type: 'integer', nullable: true }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
           '503': { description: 'Actualización en directo no configurada' },
           '500': { description: 'Error actualizando el marcador' }
         }

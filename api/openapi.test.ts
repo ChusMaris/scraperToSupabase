@@ -74,3 +74,16 @@ test('documents separate legacy and direct-match import endpoints', () => {
     ]
   );
 });
+
+test('documents stale live snapshot and score response codes', () => {
+  assert.deepEqual(
+    openApiDocument.paths['/api/federation/live-import'].post.responses['409']
+      .content['application/json'].schema.properties.code.enum,
+    ['stale_live_snapshot']
+  );
+  assert.deepEqual(
+    openApiDocument.paths['/api/federation/live-score'].post.responses['409']
+      .content['application/json'].schema.properties.code.enum,
+    ['stale_live_score']
+  );
+});

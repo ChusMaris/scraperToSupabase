@@ -6,7 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 import { normalizeFederationMatch } from '../federationNormalizer';
-import { persistFederationMatchToLegacy, toLegacyBigintId } from '../federationLegacyWriter';
+import {
+  persistFederationMatchToLegacy,
+  StaleLiveSnapshotError,
+  toLegacyBigintId
+} from '../federationLegacyWriter';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -14,7 +18,7 @@ const stats = JSON.parse(readFileSync(resolve(__dirname, '../../../stats.json'),
 const pbp = JSON.parse(readFileSync(resolve(__dirname, '../../../pbp.json'), 'utf8'));
 
 const createRecordingDatabase = (
-  rpcError: { message: string } | null = null,
+  rpcError: { message: string; code?: string } | null = null,
   categoryIsMini = false
 ) => {
   const operations: Array<{ table: string; method: string; value?: any }> = [];
@@ -300,6 +304,28 @@ test('reports live snapshot RPC failures without falling back to non-atomic writ
     /Sustitución transaccional del snapshot: transaction failed/
   );
   assert.equal(operations.some(operation => operation.table === 'partidos' && operation.method === 'upsert'), false);
+  assert.equal(operations.some(operation => operation.table === 'partido_marcador_evolucion' && operation.method === 'delete'), false);
+});
+
+test('identifies stale snapshot RPC responses without falling back to non-atomic writes', async () => {
+  const normalized = normalizeFederationMatch(stats, pbp);
+  const { database, operations } = createRecordingDatabase({
+    code: 'P0001',
+    message: 'stale_live_snapshot'
+  });
+
+  await assert.rejects(
+    persistFederationMatchToLegacy(
+      normalized,
+      { temporada: '2026/27', categoria: normalized.category.name, competicion: normalized.competition.name },
+      7,
+      undefined,
+      database,
+      undefined,
+      '302113'
+    ),
+    StaleLiveSnapshotError
+  );
   assert.equal(operations.some(operation => operation.table === 'partido_marcador_evolucion' && operation.method === 'delete'), false);
 });
 
